@@ -1,0 +1,2108 @@
+@import 'tailwindcss';
+
+/*
+ * Undercache looks like a chart spread on a green baize table. Panels are parchment
+ * with the same ruled double border as the map; buttons are pixel art (uiart.ts),
+ * used as nine-slice border images at --u CSS pixels per art pixel. The one red
+ * thing on screen is the button that digs.
+ *
+ * Text colours pass WCAG AA: --ink and --ink-soft on parchment, --cream on the table
+ * and on the red, teal and dark buttons.
+ */
+:root {
+  --u: 2px;
+  --ink: #2b2118;
+  --ink-soft: #5f4630;
+  --paper: #ecdcb0;
+  --paper-hi: #f8edcb;
+  --paper-lo: #cdb37c;
+  --cream: #fff3d6;
+  --table: #213a37;
+  --table-lo: #142524;
+  --red: #b5301f;
+  --teal: #256266;
+  --gold: #f2c14e;
+  --green: #3f7a34;
+  --font: 'Jersey 15', ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--table);
+  color: var(--cream);
+  font: 400 18px/1.15 var(--font);
+  font-synthesis: none;
+  font-variant-ligatures: none;
+  letter-spacing: 0.2px;
+  overscroll-behavior: none;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+#root {
+  height: 100%;
+}
+/*
+ * The preview sits in the feed, and a finger that lands on it is usually scrolling past. So the
+ * card never holds a scroll: a drag up or down goes on to the feed, and only a tap is the card's.
+ */
+html.feed,
+html.feed body {
+  overscroll-behavior: auto;
+  touch-action: pan-y;
+}
+html.feed .card-screen,
+html.feed .card-screen canvas {
+  touch-action: pan-y;
+}
+button,
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+button:disabled {
+  cursor: default;
+}
+button:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+img.px,
+canvas.px {
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* ---- nine-slice pieces ---- */
+.nine,
+.paper,
+.btn,
+.bar button,
+.points,
+.sheet,
+.found-card,
+.tabs button,
+.sheet > header .close {
+  border: calc(4 * var(--u)) solid transparent;
+  border-image-slice: 4 fill;
+  border-image-width: calc(4 * var(--u));
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  box-sizing: border-box;
+}
+.paper {
+  border-image-source: var(--img-paper);
+  color: var(--ink);
+}
+
+.felt {
+  background-color: var(--table);
+  background-image: var(--img-felt);
+  background-size: calc(8 * var(--u)) calc(8 * var(--u));
+  image-rendering: pixelated;
+}
+
+.screen-msg {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+/* ---- the play screen ---- */
+.app {
+  height: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 6px;
+  gap: 6px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+}
+.where {
+  min-width: 0;
+  line-height: 1;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.where > span {
+  min-width: 0;
+}
+.where .globe {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.where b {
+  display: block;
+  font-size: 22px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.where span span {
+  display: block;
+  font-size: 15px;
+  color: #cfe0d6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tally {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.shovels {
+  display: flex;
+  gap: 0;
+}
+.shovels img {
+  width: 24px;
+  height: 24px;
+}
+.shovels img.used {
+  opacity: 0.22;
+}
+/* The digs for other players' islands are counted apart, and look it. */
+.shovels.visit img {
+  filter: hue-rotate(150deg) saturate(1.5) brightness(1.08);
+}
+/* So do the day's spare digs, for going back to an island whose own three are used. */
+.shovels.spare img {
+  filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.12);
+}
+.points {
+  border-image-source: var(--img-dark);
+  color: var(--gold);
+  padding: 0 4px 2px;
+  white-space: nowrap;
+  font-size: 19px;
+}
+
+/* The riddle strip: one riddle at a time, above the map. */
+.riddle {
+  display: grid;
+  grid-template-columns: 22px 1fr 22px;
+  align-items: stretch;
+  min-height: 82px;
+}
+.riddle .turn {
+  font-size: 26px;
+  color: var(--ink-soft);
+}
+.riddle .turn:disabled {
+  opacity: 0.25;
+}
+.riddle .body {
+  text-align: left;
+  padding: 0 2px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.riddle .meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.riddle .meta span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* How hard one of the Keeper's riddles is, and what it is worth. */
+.lvl {
+  font-weight: 400;
+  color: #256266;
+}
+.lvl.l2 {
+  color: #b8551a;
+}
+.lvl.l3 {
+  color: #a8243f;
+}
+.riddle .text {
+  font-size: 19px;
+  line-height: 1.12;
+  display: -webkit-box;
+  /* Room for the longest riddle a player may write, on the narrowest phone. */
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* On a player's island that has been changed since the riddle was written. */
+.riddle .asit {
+  font-size: 14px;
+  line-height: 1.1;
+  color: var(--ink-soft);
+}
+.riddle .text.done {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.chip {
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px 3px;
+  background: var(--red);
+  color: var(--cream);
+  flex: none;
+}
+.chip.taken {
+  background: var(--ink-soft);
+}
+.chip.found {
+  background: var(--green);
+}
+.chip.mine {
+  background: var(--teal);
+}
+
+.map-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -8px;
+  display: grid;
+  place-items: center;
+}
+/* The sheet lies on the table: a thin dark edge and a hard shadow. */
+.map-frame {
+  box-shadow:
+    0 0 0 var(--u) var(--ink),
+    calc(3 * var(--u)) calc(4 * var(--u)) 0 rgba(8, 16, 15, 0.5);
+}
+/* The map is dragged about with a finger, so the page must not scroll or zoom under it. */
+.map-frame canvas {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.map-frame canvas:active {
+  cursor: grabbing;
+}
+/* Room for two lines always, so the map above keeps its size whatever the line says. */
+.hint {
+  text-align: center;
+  min-height: 40px;
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.hint b {
+  font-weight: 400;
+  color: var(--gold);
+}
+
+.btn {
+  display: block;
+  width: 100%;
+  border-image-source: var(--img-plain);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  padding: 3px 6px 7px;
+  text-align: center;
+}
+.btn:active:not(:disabled) {
+  border-image-source: var(--img-plain-down);
+  padding: 5px 6px 5px;
+}
+.btn.dig {
+  border-image-source: var(--img-wax);
+  color: var(--cream);
+  text-shadow: 0 var(--u) #8f2a22;
+}
+.btn.dig:active:not(:disabled) {
+  border-image-source: var(--img-wax-down);
+}
+.btn.teal {
+  border-image-source: var(--img-teal);
+  color: var(--cream);
+  text-shadow: 0 var(--u) #1c4f4e;
+}
+.btn.teal:active:not(:disabled) {
+  border-image-source: var(--img-teal-down);
+}
+.btn:disabled {
+  border-image-source: var(--img-off);
+  color: #d5e3da;
+  text-shadow: none;
+}
+.btn.small {
+  width: auto;
+  font-size: 18px;
+  padding: 0 6px 3px;
+}
+.btn .sub {
+  display: block;
+  font-size: 15px;
+  margin-top: 2px;
+  text-shadow: none;
+}
+/* The button under the map keeps its height with or without a second line, so the map never shifts. */
+.btn.act {
+  min-height: 66px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.row {
+  display: flex;
+  gap: 6px;
+}
+.row > * {
+  flex: 1;
+}
+.row > .narrow {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.bar button {
+  position: relative;
+  border-image-source: var(--img-dark);
+  color: var(--cream);
+  font-size: 17px;
+  line-height: 1;
+  padding: 0 0 3px;
+}
+.bar button:active {
+  border-image-source: var(--img-dark-down);
+  padding: 2px 0 1px;
+}
+.bar button {
+  white-space: nowrap;
+  min-width: 0;
+}
+/* On the narrowest phones the four names still fit on one line each. */
+@media (max-width: 350px) {
+  .bar button {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}
+/* The player is on their own island. */
+.bar button.here {
+  color: var(--gold);
+}
+
+/* ---- sheets ---- */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(10, 18, 17, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.veil.mid {
+  align-items: center;
+  padding: 16px;
+}
+.sheet {
+  width: 100%;
+  max-width: 460px;
+  max-height: 88%;
+  display: flex;
+  flex-direction: column;
+  border-image-source: var(--img-paper);
+  color: var(--ink);
+  animation: rise 0.16s steps(4) both;
+}
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 6px;
+}
+.sheet > header h2 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1;
+}
+.sheet > header .close {
+  border-image-source: var(--img-dark);
+  color: var(--cream);
+  font-size: 17px;
+  line-height: 1;
+  padding: 0 4px 3px;
+}
+.sheet .scroll {
+  overflow-y: auto;
+  padding: 2px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+/* Whatever is on a sheet keeps its own height, and the sheet scrolls. Nothing is squeezed under what comes after it. */
+.sheet .scroll > * {
+  flex-shrink: 0;
+}
+.sheet p {
+  margin: 0;
+}
+.soft {
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+.card {
+  border: calc(2 * var(--u)) solid transparent;
+  border-image: var(--img-slip) 2 fill / calc(2 * var(--u)) stretch;
+  image-rendering: pixelated;
+  padding: 4px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card.focus {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+.card .head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.card .say {
+  font-size: 19px;
+  line-height: 1.15;
+}
+.card .acts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.link {
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--teal);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button {
+  flex: 1;
+  border-image-source: var(--img-plain);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 0 3px;
+  color: var(--ink);
+}
+.tabs button.on {
+  border-image-source: var(--img-dark-down);
+  color: var(--cream);
+  padding: 2px 0 1px;
+}
+.rank {
+  display: grid;
+  grid-template-columns: 24px 24px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--paper-hi);
+}
+.rank.you {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}
+.rank .n {
+  text-align: right;
+}
+.rank .who {
+  min-width: 0;
+  line-height: 1.05;
+}
+.rank .who b {
+  display: block;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank .who span {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.rank .pts {
+  font-size: 20px;
+}
+.face {
+  width: 24px;
+  height: 24px;
+  background: var(--paper-lo);
+  object-fit: cover;
+}
+.face.blank {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+/* ---- titles ---- */
+/*
+ * A title is worn as a tag: the colour of the player's flair on Reddit, with a tiny
+ * drawing for its kind. The higher its tier, the more is made of it:
+ *
+ *   t1  a plain tag
+ *   t2  a ruled trim, edged in bronze
+ *   t3  polished and framed in silver: a band of light crosses it every few seconds
+ *   t4  gold leaf that shimmers, a crown, and two sparks at its corners
+ *
+ * Nothing here moves for a player who has asked their device for less motion.
+ */
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 6px 3px 4px;
+  box-shadow: inset 0 calc(-1 * var(--u)) 0 rgba(0, 0, 0, 0.24);
+  white-space: nowrap;
+  overflow: hidden;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+/* (Two classes and two elements, so a list that styles its own spans leaves the words on a tag alone.) */
+span.pill span.t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+  font-size: inherit;
+}
+.pill img {
+  flex: none;
+}
+.pill.none {
+  padding-left: 6px;
+  background: var(--paper-lo);
+  color: var(--ink-soft);
+}
+.pill.t2 {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 243, 214, 0.6),
+    inset 0 calc(-1 * var(--u)) 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px #c9824a;
+}
+.pill.t3 {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0 44%, rgba(0, 0, 0, 0.16) 44% 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 249, 230, 0.85),
+    0 0 0 2px #cfd3d9,
+    0 0 0 3px var(--ink);
+}
+.pill.t3::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+  transform: skewX(-18deg);
+  animation: sheen 3.6s steps(22) infinite;
+  pointer-events: none;
+}
+@keyframes sheen {
+  0%,
+  58% {
+    left: -45%;
+  }
+  100% {
+    left: 135%;
+  }
+}
+.pill.t4 {
+  overflow: visible;
+  background-image: linear-gradient(100deg, #c98f25 0%, #f2c14e 25%, #fff3ba 50%, #f2c14e 75%, #c98f25 100%);
+  background-size: 200% 100%;
+  animation: foil 2.8s steps(24) infinite;
+  box-shadow:
+    inset 0 0 0 1px #fff7cf,
+    0 0 0 1px #6f4408,
+    0 0 9px 1px rgba(242, 193, 78, 0.8);
+}
+@keyframes foil {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.pill.t4::before,
+.pill.t4::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fffdf0;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: wink 1.9s steps(5) infinite;
+  pointer-events: none;
+}
+.pill.t4::before {
+  top: -5px;
+  right: -4px;
+}
+.pill.t4::after {
+  bottom: -5px;
+  left: -4px;
+  animation-delay: 0.95s;
+}
+@keyframes wink {
+  0%,
+  100% {
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+/* A riddle's stars, and the mark of a riddle of the day. */
+.stars {
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px 3px;
+  background: var(--ink);
+  color: var(--gold);
+  white-space: nowrap;
+}
+/* A riddle of the day: the same tag, on gold. */
+.stars.crowned {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px #6f4408;
+}
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px 4px;
+}
+/* Giving a riddle your star: one button, gold-ruled, that says what it costs and what it does. */
+.star-btn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px 6px;
+  background: var(--paper-hi);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 0 0 1px #6f4408;
+  text-align: center;
+}
+.star-btn b {
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.05;
+}
+.star-btn span {
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--ink-soft);
+}
+.starred {
+  font-size: 17px;
+  color: #7a4a0a;
+  text-align: center;
+}
+.card.crowned {
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    0 0 0 1px #6f4408;
+}
+/* What stands near the spot a cache is being hidden at: something to write its riddle about. */
+.near {
+  background: var(--paper-hi);
+  padding: 5px 7px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.near .things {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.near .thing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 15px;
+  line-height: 1.05;
+  text-align: center;
+  min-width: 0;
+}
+.near .thing .art {
+  height: 44px;
+  display: flex;
+  align-items: flex-end;
+}
+.near .thing i {
+  font-style: normal;
+  color: var(--ink-soft);
+}
+/* Something a finder can't see from the start. */
+.near .thing i.unseen {
+  color: #8f2a22;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill.t3::after,
+  .pill.t4,
+  .pill.t4::before,
+  .pill.t4::after,
+  .crest .rays,
+  .earned .pill {
+    animation: none;
+  }
+  .pill.t4::before,
+  .pill.t4::after {
+    transform: scale(1);
+  }
+}
+.now {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+/* The top of a player's page: a crest for the title they wear, the tag itself, and one line of numbers. */
+.wearing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wearing .worn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wearing .worn .line {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+/* The crest: the kind's drawing in a ruled frame. The frame is wood, bronze, silver, then gold with turning rays. */
+.crest {
+  --ring: #b9844c;
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.crest .disc {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  background: var(--paper-hi);
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 0 0 5px var(--ring),
+    inset 0 0 0 6px var(--ink);
+}
+.crest .rays {
+  display: none;
+}
+.crest.t0 {
+  --ring: var(--paper-lo);
+}
+.crest.t2 {
+  --ring: #c9824a;
+}
+.crest.t3 {
+  --ring: #c9cdd3;
+}
+.crest.t3 .disc {
+  background: linear-gradient(135deg, #fffaf0 0 30%, var(--paper-hi) 30% 100%);
+}
+.crest.t4 {
+  --ring: var(--gold);
+  margin: 6px;
+}
+.crest.t4 .disc {
+  background: linear-gradient(135deg, #fff6c9 0 34%, #f8e2a0 34% 100%);
+}
+.crest.t4 .rays {
+  display: block;
+  position: absolute;
+  inset: -14px;
+  z-index: -1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(242, 193, 78, 0.85) 0 9deg, transparent 9deg 30deg);
+  mask: radial-gradient(circle, #000 0 52%, transparent 70%);
+  -webkit-mask: radial-gradient(circle, #000 0 52%, transparent 70%);
+  animation: rays 16s linear infinite;
+}
+@keyframes rays {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* The titles a player can wear, to pick one. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--paper-hi);
+  padding: 6px 7px 8px;
+}
+.choices p {
+  flex-basis: 100%;
+}
+.choices button {
+  padding: 2px;
+}
+.choices button.on {
+  outline: 2px solid var(--ink);
+}
+.meter {
+  display: block;
+  height: 10px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-sizing: border-box;
+}
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.meter.thin {
+  height: 8px;
+}
+.next .soft {
+  font-size: 15px;
+}
+.next {
+  background: var(--paper-hi);
+  padding: 5px 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+.next .line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+/* One ladder: a short row with the rung held, the next one and a bar. It opens to show every rung. */
+.ladder {
+  background: var(--paper-hi);
+}
+.ladder summary {
+  display: grid;
+  grid-template-columns: 40px 1fr 12px;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 7px 7px;
+  cursor: pointer;
+  list-style: none;
+}
+.ladder summary::-webkit-details-marker {
+  display: none;
+}
+.ladder summary::after {
+  content: '+';
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+  color: #8a7350;
+}
+.ladder[open] summary::after {
+  content: '-';
+}
+.ladder .ico {
+  display: grid;
+  place-items: center;
+}
+.ladder .body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ladder .line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ladder .line b {
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1;
+}
+.ladder .num {
+  font-size: 19px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ladder .step {
+  font-size: 15px;
+  line-height: 1.1;
+  color: var(--ink-soft);
+}
+/* The rungs of a ladder, each drawn as the tag it gives, with the number it takes. The ones not yet held are faded. */
+.rungs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  padding: 2px 27px 10px 55px;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.rungs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.45;
+}
+.rungs > span.got {
+  opacity: 1;
+}
+.rungs i {
+  font-style: normal;
+  color: #8a7350;
+}
+.feats {
+  display: grid;
+  gap: 3px;
+  padding: 0 27px 8px 55px;
+}
+.feat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 15px;
+  line-height: 1.1;
+  color: #8a7350;
+  opacity: 0.5;
+  padding: 2px 0;
+}
+.feat.got {
+  color: var(--ink);
+  opacity: 1;
+}
+
+/* ---- keepsakes ---- */
+/* A gold tag: something rare is here. */
+.glint {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px 3px;
+  background: var(--gold);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.riddle .meta .tags {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.held {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+/* What a find turned up, on the found card. */
+.inside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--paper-hi);
+  padding: 6px 10px 7px;
+  text-align: left;
+}
+.inside.rare,
+.keep.rare.got {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.inside img {
+  flex: none;
+}
+.inside b {
+  display: block;
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.05;
+}
+.inside span span {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shelf h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.keeps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+/* One keepsake. The ones not held yet are only a shape and a row of question marks. */
+.keep {
+  position: relative;
+  min-width: 0;
+  background: var(--paper-hi);
+  padding: 5px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.02;
+  color: #8a7350;
+}
+.keep.got {
+  color: var(--ink);
+}
+.keep .art {
+  display: grid;
+  place-items: center;
+  height: 42px;
+}
+.keep .n {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: var(--ink-soft);
+}
+
+/* ---- names, and what is written beside them ---- */
+.name {
+  color: var(--teal);
+  text-align: left;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank .who .name {
+  display: block;
+  color: var(--ink);
+}
+.rank .who .note,
+.note {
+  display: block;
+  font-size: 17px;
+  line-height: 1.12;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.note span {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+/* A name and the title beside it, on one line where there is room. */
+.rank .who .line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  min-width: 0;
+}
+.rank .who .line .name,
+.rank .who .line b {
+  font-size: 18px;
+  color: var(--ink);
+}
+.rank.log {
+  align-items: start;
+}
+.rank.log .n,
+.rank.log .first {
+  padding-top: 2px;
+}
+.rank .first {
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px 3px;
+  background: var(--gold);
+  color: var(--ink);
+}
+
+/* ---- signing a logbook ---- */
+.signbox,
+.signed {
+  width: 100%;
+  background: var(--paper-hi);
+  padding: 5px 7px 6px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+.signbox .send {
+  padding: 0;
+}
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ideas button {
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 6px 3px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 1px var(--paper-lo);
+}
+.signed .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+.earned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  padding: 4px 0;
+}
+.earned .pill {
+  font-size: 18px;
+  padding: 3px 8px 4px 5px;
+  animation:
+    arrive 0.5s steps(7) both,
+    foil 2.8s steps(24) infinite;
+}
+.earned .pill:not(.t4) {
+  animation: arrive 0.5s steps(7) both;
+}
+@keyframes arrive {
+  0% {
+    transform: scale(0.3);
+  }
+  70% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* a line of text and the button that sends it: signing a logbook */
+.send {
+  display: flex;
+  gap: 6px;
+  padding: 6px 4px 4px;
+}
+.field {
+  flex: 1;
+  min-width: 0;
+  background: var(--paper-hi);
+  color: var(--ink);
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  padding: 7px 9px;
+  resize: none;
+  box-sizing: border-box;
+  width: 100%;
+}
+.field::placeholder {
+  color: #7d6a50;
+}
+
+/* found */
+.found-card {
+  width: 100%;
+  max-width: 360px;
+  max-height: 100%;
+  overflow-y: auto;
+  border-image-source: var(--img-paper);
+  color: var(--ink);
+  padding: 8px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  animation: pop 0.24s steps(5) both;
+}
+.found-card p {
+  margin: 0;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+.found-card img {
+  width: 112px;
+  height: 88px;
+}
+.found-card h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
+}
+.found-card .gain {
+  font-size: 22px;
+  color: var(--red);
+}
+.found-card .quote {
+  font-size: 17px;
+  color: var(--ink-soft);
+}
+.found-card .btn {
+  margin-top: 2px;
+  font-size: 20px;
+  white-space: nowrap;
+}
+/* "Sign the logbook" is the longer of the two, so it gets the wider half. */
+.found-card .row > .btn:first-child {
+  flex: 1.45;
+}
+
+.banner {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+  margin: 0 2px;
+  padding: 4px 10px 5px;
+  font-size: 17px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.banner button {
+  text-decoration: underline;
+}
+
+/* ---- the world map ---- */
+.atlas {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 8px 8px 6px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.atlas .sea {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background: #e7d2a0;
+  box-shadow:
+    0 0 0 var(--u) var(--ink),
+    calc(3 * var(--u)) calc(4 * var(--u)) 0 rgba(8, 16, 15, 0.5);
+  margin: 2px 6px 8px 2px;
+  overscroll-behavior: contain;
+}
+/* Dragged about with the mouse on a desktop. A finger scrolls it. */
+.atlas .sea {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.atlas .sea.dragging,
+.atlas .sea.dragging * {
+  cursor: grabbing;
+}
+.atlas .sea canvas.waves {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.atlas .isle {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+}
+.atlas .isle .tag {
+  background: #f4e7be;
+  box-shadow: 0 0 0 1px #9a7c52;
+  padding: 0 3px 1px;
+  max-width: 100px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atlas .isle .count {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.atlas .isle.here .tag {
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: none;
+}
+/* A shovel for each of the island's own digs the player still has. */
+.atlas .isle .spades {
+  display: inline-flex;
+  margin-left: 3px;
+  vertical-align: -3px;
+}
+.atlas .isle .spades img {
+  width: 12px;
+  height: 12px;
+  margin-right: -2px;
+}
+/* Gold, like the spare digs in the top bar: one of them would work on this island today. */
+.atlas .isle .spades.spare img {
+  filter: sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.12);
+}
+/* An island cleared of the Keeper's caches is stamped with a seal. */
+.atlas .isle .seal {
+  position: absolute;
+  right: 2px;
+  top: 10px;
+  width: 33px;
+  height: 33px;
+}
+/* Something rare is still buried here. The tag sits on the island's own sheet, in the corner across
+   from the seal, so the names under the islands keep their distance from each other. */
+.atlas .isle .rare {
+  position: absolute;
+  left: -2px;
+  bottom: 38px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 14px;
+  padding: 0 3px 1px;
+}
+.atlas .isle .new {
+  background: var(--red);
+  color: var(--cream);
+  padding: 0 3px 1px;
+}
+.atlas .lede {
+  font-size: 17px;
+  text-align: center;
+}
+
+/* ---- the feed card ---- */
+/*
+ * The post as it shows in the feed. On a phone it is a column: the island as big as
+ * fits, one riddle, one button. (The post's own title, above it in the feed, already
+ * says the game's name and the island's, so the card doesn't.) Where there is room it
+ * is the island on the left, with the name, the riddle and the button beside it.
+ */
+.card-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #d0d4b2;
+}
+.card-screen canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  cursor: pointer;
+}
+/* The ship is only a picture: a tap on it lands on the chart under it. */
+.card-screen .ship {
+  position: absolute;
+  left: -14%;
+  pointer-events: none;
+  /* It is already a third of the way across when the card appears. */
+  animation:
+    sail 46s linear -15s infinite,
+    bob 1.7s steps(2) infinite;
+}
+@keyframes sail {
+  from {
+    left: -14%;
+  }
+  to {
+    left: 104%;
+  }
+}
+@keyframes bob {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(2 * var(--u)));
+  }
+}
+/* The riddle is a slip laid on the top of the chart, and the button sits on the bottom of it. */
+.card-screen .brief,
+.card-screen .btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 16px);
+  box-sizing: border-box;
+}
+.card-screen .brief {
+  top: 7px;
+  max-width: 560px;
+}
+.card-screen .btn {
+  bottom: 8px;
+  max-width: 440px;
+}
+.card-screen .btn:active:not(:disabled) {
+  transform: translateX(-50%);
+}
+.card-screen .brief .stakes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 3px;
+  font-size: 16px;
+  color: var(--ink-soft);
+  line-height: 1.1;
+}
+.card-screen .brief .stakes .tag {
+  flex: none;
+  white-space: nowrap;
+  padding: 0 5px 1px;
+  font-size: 15px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--cream);
+  background: #256266;
+}
+.card-screen .brief .stakes .tag.l2 {
+  background: #b8551a;
+}
+.card-screen .brief .stakes .tag.l3 {
+  background: #a8243f;
+}
+.card-screen .brief .stakes b {
+  font-weight: 400;
+  color: var(--ink);
+}
+.card-screen .brief .say {
+  font-size: 22px;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* The part of the riddle not written out yet: it keeps its place, so nothing moves as the words arrive. */
+.unwritten {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-screen .ship {
+    animation: none;
+    left: 68%;
+  }
+}
+
+/* ---- the sound button: a note, struck through when the sound is off ---- */
+.mute {
+  flex: none;
+  width: 22px;
+  height: 26px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--cream);
+  opacity: 0.85;
+}
+.mute.off {
+  opacity: 0.4;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+/* ---- what else a dig did: a slip that drops in over the top of the map and goes again ---- */
+.map-wrap {
+  position: relative;
+}
+.bulletin {
+  position: absolute;
+  z-index: 3;
+  top: 4px;
+  left: 50%;
+  max-width: calc(100% - 20px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 4px 6px;
+  background: var(--paper-hi);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 4px 0 rgba(8, 16, 15, 0.45);
+  text-align: left;
+  line-height: 1.05;
+  animation: slip 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.bulletin img {
+  flex: none;
+}
+.bulletin b {
+  display: block;
+  font-weight: 400;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.bulletin span span {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+@keyframes slip {
+  from {
+    transform: translate(-50%, -140%);
+  }
+}
+
+/* ---- the field guide: every kind of thing, in boxes ---- */
+.tabs button {
+  font-size: 17px;
+}
+.guide-count {
+  margin: 0;
+  min-height: 21px;
+}
+.guide-count b {
+  font-weight: 400;
+  color: var(--red);
+}
+.guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 3px;
+}
+.guide button {
+  height: 56px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(58, 40, 50, 0.07);
+  overflow: hidden;
+}
+.guide button.got {
+  background: var(--paper-hi);
+}
+.guide button.on {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* ---- the world map: whose name an island carries ---- */
+.atlas .isle .chief {
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ink-soft);
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- a cache found: the chest throws its lid back, light and coins come out, then what was inside ---- */
+.trove {
+  position: relative;
+  width: 100%;
+  height: 100px;
+  display: grid;
+  place-items: end center;
+  isolation: isolate;
+}
+.trove .chest {
+  position: relative;
+}
+.found-card.wide .trove .chest {
+  animation: jolt 0.3s steps(3) both;
+}
+.trove .rays {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 46%;
+  width: 250px;
+  height: 250px;
+  margin: -125px 0 0 -125px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(242, 193, 78, 0.6) 0 10deg, transparent 10deg 30deg);
+  mask: radial-gradient(circle, #000 0 30%, transparent 62%);
+  -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 62%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  animation: rays 18s linear infinite;
+}
+.found-card.wide .trove .rays {
+  opacity: 0.55;
+}
+.found-card.wide .trove.rare .rays {
+  opacity: 1;
+}
+.trove .coin {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  margin: -7px 0 0 -7px;
+  animation: coin 0.85s cubic-bezier(0.2, 0.7, 0.35, 1) both;
+}
+.trove .coin:nth-of-type(2) { --dx: -78px; --dy: -34px; }
+.trove .coin:nth-of-type(3) { --dx: -52px; --dy: -62px; animation-delay: 0.04s; }
+.trove .coin:nth-of-type(4) { --dx: -22px; --dy: -74px; animation-delay: 0.02s; }
+.trove .coin:nth-of-type(5) { --dx: 14px; --dy: -78px; animation-delay: 0.07s; }
+.trove .coin:nth-of-type(6) { --dx: 44px; --dy: -66px; animation-delay: 0.01s; }
+.trove .coin:nth-of-type(7) { --dx: 74px; --dy: -40px; animation-delay: 0.05s; }
+.trove .coin:nth-of-type(8) { --dx: 92px; --dy: -8px; animation-delay: 0.09s; }
+.trove .coin:nth-of-type(9) { --dx: -96px; --dy: -4px; animation-delay: 0.08s; }
+@keyframes coin {
+  from {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes jolt {
+  from {
+    transform: translateY(3px) scale(0.94);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.04);
+  }
+}
+/* The words wait for the lid: what it is worth, then what was inside turned face up, then the rest. */
+.found-card h2,
+.found-card .gain {
+  animation: pop 0.3s 0.4s both;
+}
+.found-card .inside {
+  animation: turn 0.45s 0.9s both;
+}
+.found-card > p,
+.found-card > .earned,
+.found-card > .row,
+.found-card > button {
+  animation: settle 0.3s 1.15s both;
+}
+@keyframes settle {
+  from {
+    transform: translateY(5px);
+    opacity: 0;
+  }
+}
+@keyframes turn {
+  from {
+    transform: perspective(400px) rotateX(-90deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulletin,
+  .trove .rays,
+  .trove .coin,
+  .found-card.wide .trove .chest,
+  .found-card h2,
+  .found-card .gain,
+  .found-card .inside,
+  .found-card > p,
+  .found-card > .earned,
+  .found-card > .row,
+  .found-card > button {
+    animation: none;
+  }
+}
+
+/* ---- players' islands: one short row under the world map, however many there are ---- */
+.atlas .isles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 6px 2px 2px;
+}
+.atlas .isles .head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+.atlas .isles .head b {
+  font-size: 19px;
+  font-weight: 400;
+  color: var(--gold);
+}
+.atlas .isles .head span {
+  flex: 1;
+  min-width: 0;
+  color: #c4d6cf;
+}
+.atlas .isles .head .link {
+  color: var(--cream);
+}
+.atlas .isles .cards {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px 3px 6px;
+  overscroll-behavior: contain;
+}
+.atlas .isles .none {
+  margin: 0;
+  align-self: center;
+  font-size: 16px;
+  color: #c4d6cf;
+}
+.isle-card {
+  position: relative;
+  flex: 0 0 auto;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 3px 5px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 var(--u) var(--ink),
+    var(--u) calc(2 * var(--u)) 0 rgba(8, 16, 15, 0.5);
+  font-size: 14px;
+  line-height: 1.05;
+}
+.isle-card canvas {
+  box-shadow: 0 0 0 1px #9a7c52;
+  margin-bottom: 2px;
+}
+.isle-card b {
+  font-size: 15px;
+  font-weight: 400;
+}
+.isle-card b,
+.isle-card span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.isle-card span {
+  color: var(--ink-soft);
+}
+.isle-card.mine {
+  background: var(--paper-hi);
+}
+.isle-card.here {
+  box-shadow:
+    0 0 0 var(--u) var(--gold),
+    var(--u) calc(2 * var(--u)) 0 rgba(8, 16, 15, 0.5);
+}
+.isle-card .fresh {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  background: var(--red);
+  color: var(--cream);
+  padding: 0 3px 1px;
+}
+.isle-card.new {
+  justify-content: center;
+  min-height: 132px;
+  background: none;
+  color: var(--cream);
+  box-shadow: none;
+  outline: 2px dashed #7fa39a;
+  outline-offset: -2px;
+}
+.isle-card.new span {
+  color: #c4d6cf;
+  white-space: normal;
+  text-align: center;
+}
+.isle-card.new .plus {
+  font-size: 34px;
+  line-height: 0.8;
+  color: var(--gold);
+}
+
+/* ---- picking an island of your own ---- */
+.settle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.settle .pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.settle .pick canvas {
+  min-width: 0;
+  max-width: calc(100% - 56px);
+  box-shadow: 0 0 0 var(--u) var(--ink);
+}
+.settle .turn {
+  flex: none;
+  width: 26px;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--ink);
+  padding-bottom: 6px;
+}
+.settle .turn:disabled {
+  opacity: 0.25;
+}
+.settle .what {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+.settle .what b {
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.settle .dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 3px;
+}
+.settle .dots i {
+  width: 6px;
+  height: 6px;
+  background: var(--paper-lo);
+}
+.settle .dots i.on {
+  background: var(--ink);
+}
+
+/* ---- building on your own island ---- */
+/* Two buttons under the map, as tall as the one button they stand in for. */
+.row.act2 {
+  min-height: 66px;
+  flex: none;
+}
+/* One row of everything that can be done with a thing: six short words, each one tap. */
+.row.tools {
+  min-height: 66px;
+  flex: none;
+  gap: 3px;
+}
+.row.tools .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px 4px;
+  font-size: 17px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+@media (max-width: 370px) {
+  .row.tools .btn {
+    font-size: 14px;
+  }
+}
+.row.act2 .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 17px;
+}
+.ticks input {
+  accent-color: var(--teal);
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+}
+
+/* ---- two maps: the Keeper's islands, and the players' ---- */
+.atlas .top .tabs {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.atlas .lede .link {
+  color: var(--gold);
+  font-size: 17px;
+}
+/* The players' chart: a few islands laid out on open sea, the player's own first. */
+.atlas .sea.shores {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: start;
+  justify-items: center;
+  gap: 18px 6px;
+  padding: 22px 8px;
+  background: #bfdcd8 radial-gradient(#b7c0a2 1px, transparent 1.5px) 0 0 / 24px 24px;
+}
+.atlas .shores .none {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  text-align: center;
+}
+.shore {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1;
+}
+.shore.mine,
+.shore.claim {
+  grid-column: 1 / -1;
+}
+.shore .tag {
+  background: #f4e7be;
+  box-shadow: 0 0 0 1px #9a7c52;
+  padding: 0 3px 1px;
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shore.here .tag,
+.shore.mine .tag {
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: none;
+}
+.shore .count {
+  font-size: 14px;
+  color: var(--ink-soft);
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shore .new {
+  background: var(--red);
+  color: var(--cream);
+  padding: 0 3px 1px;
+}
+.shore.claim {
+  padding: 14px 18px;
+  outline: 2px dashed #8a6c46;
+  outline-offset: -2px;
+}
+.shore.claim .plus {
+  font-size: 40px;
+  line-height: 0.8;
+  color: var(--red);
+}

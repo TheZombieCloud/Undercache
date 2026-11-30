@@ -1,0 +1,89 @@
+/* The titles sheet (flair.html): every title as its tag in the game, beside the flair it becomes on Reddit. */
+html,
+body {
+  height: auto;
+  overflow: auto;
+  background: #ecdcb0;
+}
+#root {
+  height: auto;
+}
+.flair-sheet {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 18px 20px 28px;
+  color: #2b2118;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.flair-sheet header h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 400;
+}
+.flair-sheet header p {
+  margin: 4px 0 0;
+  font-size: 18px;
+  color: #5f4630;
+}
+.flair-sheet section {
+  background: #f8edcb;
+  padding: 10px 14px 14px;
+}
+.flair-sheet h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 400;
+  color: #5f4630;
+}
+.flair-sheet .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.flair-sheet .tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 4px;
+}
+.flair-sheet .tags .pill {
+  font-size: 18px;
+  padding: 3px 8px 4px 5px;
+  min-height: 26px;
+}
+/* Roughly how Reddit draws a name with its flair: its own font, a flat rounded tag. */
+.flair-sheet .flairs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #ffffff;
+  color: #1a1a1b;
+  font:
+    13px/1.3 -apple-system,
+    'Segoe UI',
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0;
+}
+.flair-sheet .flairs .line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+.flair-sheet .flairs b {
+  font-weight: 600;
+}
+.flair-sheet .reddit {
+  padding: 1px 7px 2px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}

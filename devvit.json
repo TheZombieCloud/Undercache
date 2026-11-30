@@ -1,0 +1,129 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "undercache",
+  "marketingAssets": {
+    "icon": "assets/icon.png"
+  },
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "inline": true,
+        "entry": "splash.html",
+        "height": "tall"
+      },
+      "game": {
+        "entry": "game.html"
+      },
+      "_direct_launch": {
+        "entry": "game.html"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "redis": true,
+    "journeys": true,
+    "reddit": {
+      "enable": true,
+      "scope": "user",
+      "asUser": [
+        "SUBMIT_POST",
+        "SUBMIT_COMMENT",
+        "SUBSCRIBE_TO_SUBREDDIT"
+      ]
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Post today's Undercache island",
+        "description": "Post and pin today's island",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-daily"
+      },
+      {
+        "label": "Seed three daily Undercache islands",
+        "description": "Posts a new community’s first three daily islands at once",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/seed"
+      },
+      {
+        "label": "Post an Undercache test island",
+        "description": "A random island with its own caches",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-test"
+      },
+      {
+        "label": "Take a player off the Undercache boards",
+        "description": "Leave a player out of the leaderboards, or put one back",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/boards"
+      },
+      {
+        "label": "Remove what a player wrote in Undercache",
+        "description": "See what players reported, and remove what a player wrote in the game",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/scrub"
+      },
+      {
+        "label": "Refill my Undercache digs (testing)",
+        "description": "Give yourself today's digs and hide back",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/refill-me"
+      },
+      {
+        "label": "Undercache stats for this island",
+        "description": "Views, diggers, digs, caches hidden and found",
+        "location": "post",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/site-stats"
+      },
+      {
+        "label": "Delete my Undercache data",
+        "description": "Remove your digs, finds, points, titles, keepsakes and flair",
+        "location": "subreddit",
+        "endpoint": "/internal/menu/delete-my-data"
+      }
+    ]
+  },
+  "forms": {
+    "boards": "/internal/form/boards",
+    "deleteMyData": "/internal/form/delete-my-data",
+    "scrub": "/internal/form/scrub",
+    "siteStats": "/internal/form/site-stats"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "0 0 * * *"
+      },
+      "daily-post-check": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "*/15 * * * *"
+      }
+    }
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onPostDelete": "/internal/triggers/on-post-delete",
+    "onCommentDelete": "/internal/triggers/on-comment-delete"
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "undercache_dev"
+  }
+}
